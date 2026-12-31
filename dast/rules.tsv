@@ -1,0 +1,6 @@
+6	FAIL	(Path Traversal)
+40012	FAIL	(XSS reflejado)
+40018	FAIL	(SQL Injection)
+40024	FAIL	(SQL Injection SQLite)
+90020	FAIL	(Inyeccion de comandos)
+90022	FAIL	(Errores con informacion interna)

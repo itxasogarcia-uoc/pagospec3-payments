@@ -1,0 +1,5 @@
+reports/
+__pycache__/
+*.db
+.env
+dast/zap-report.html

@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info: {title: PagosPec3 Payments, version: 1.0.0}
+servers:
+  - url: http://pagospec3-dast:8080
+paths:
+  /health:
+    get:
+      responses: {"200": {description: Correcto}}
+  /v1/payments:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_cents, currency, iban]
+              properties:
+                amount_cents: {type: integer, example: 1250}
+                currency: {type: string, example: EUR}
+                iban: {type: string, example: ES9121000418450200051332}
+      responses: {"201": {description: Creado}, "400": {description: Invalido}}
+  /v1/payments/{payment_id}:
+    get:
+      parameters:
+        - name: payment_id
+          in: path
+          required: true
+          schema: {type: string, example: 7c9e6679-7425-40de-944b-e07fc1f90ae7}
+      responses: {"200": {description: Correcto}, "404": {description: No existe}}

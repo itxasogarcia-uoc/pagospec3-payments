@@ -1,0 +1,95 @@
+name: security-gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate-${{ matrix.gate }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [secrets, sast, sca, iac, policy, test]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: ./gates.sh ${{ matrix.gate }}
+
+  release:
+    name: preproduccion
+    needs: gate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      ref: ${{ steps.push.outputs.ref }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Calcular nombre de imagen
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_ENV"
+      - run: ./gates.sh build
+      - name: SBOM y analisis de imagen
+        run: ./gates.sh image
+      - name: DAST con ZAP
+        run: ./gates.sh dast
+      - name: Publicar imagen
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          echo "ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+      - name: Firmar imagen y SBOM
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type cyclonedx --predicate reports/sbom.cdx.json "$REF"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: evidencias
+          path: |
+            reports/sbom.cdx.json
+            dast/zap-report.html
+
+  deploy:
+    name: produccion
+    needs: release
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Verificar firma y SBOM antes de desplegar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ needs.release.outputs.ref }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ID="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/security.yml@refs/heads/main"
+          ISSUER="https://token.actions.githubusercontent.com"
+          cosign verify --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER" "$REF"
+          cosign verify-attestation --type cyclonedx --certificate-identity "$ID" \
+            --certificate-oidc-issuer "$ISSUER" "$REF" > /dev/null
+          echo "Firma y SBOM verificados. Despliegue SIMULADO de $REF"

@@ -1,0 +1,10 @@
+title = "PagosPec3"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "pagospec3-api-key"
+description = "Clave de produccion de PagosPec3"
+regex = '''pp3_live_[0-9a-f]{32}'''
+keywords = ["pp3_live_"]

@@ -1,0 +1,15 @@
+rules:
+  - id: pagospec3-sql-no-parametrizado
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Consulta SQL construida con texto variable (CWE-89).
+      Usa parametros "?" en la consulta.
+    pattern-either:
+      - pattern: $DB.execute(f"...{$X}...", ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute("..." % $X, ...)
+      - pattern: |
+          $Q = f"...{$X}..."
+          ...
+          $DB.execute($Q, ...)
