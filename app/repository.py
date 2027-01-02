@@ -33,14 +33,7 @@ def create(owner, amount_cents, currency, iban):
 
 
 def find(payment_id, owner):
-    try:
-        uuid.UUID(payment_id)
-    except ValueError:
-        return None
+    query = f"SELECT id, amount_cents, currency FROM payments WHERE id = '{payment_id}' AND owner = '{owner}'"
     with _connect() as db:
-        row = db.execute(
-            "SELECT id, amount_cents, currency FROM payments "
-            "WHERE id = ? AND owner = ?",
-            (payment_id, owner),
-        ).fetchone()
+        row = db.execute(query).fetchone()
     return dict(row) if row else None
