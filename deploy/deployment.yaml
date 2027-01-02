@@ -20,7 +20,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: payments-jwt, key: secret}
           securityContext:
-            runAsNonRoot: false
+            runAsNonRoot: true
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
           resources:
